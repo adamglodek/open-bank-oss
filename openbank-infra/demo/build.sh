@@ -16,6 +16,8 @@ done < <(grep -oE 'openbank-[a-z-]+/build/quarkus-app' docker-compose.yml | cut 
 
 SOURCE_COMMIT="$(git -C "$root" rev-parse HEAD)"
 export SOURCE_COMMIT
+# The payment worker registers under the commit it was built from, so record that commit.
+sed -i.bak "s/^DEMO_BUILD_ID=.*/DEMO_BUILD_ID=${SOURCE_COMMIT}/" generated/demo.env && rm generated/demo.env.bak
 (cd "$root" && ./gradlew "${tasks[@]}" -Dquarkus.package.jar.type=fast-jar --max-workers=4)
 
 (
