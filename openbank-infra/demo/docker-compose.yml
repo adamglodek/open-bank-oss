@@ -122,7 +122,9 @@ services:
   valkey:
     image: valkey/valkey:9.1.5-alpine
     restart: unless-stopped
-    command: ["valkey-server", "--requirepass", "${VALKEY_PASSWORD}", "--maxmemory", "64mb"]
+    command: ["valkey-server", "--requirepass", "${VALKEY_PASSWORD}", "--maxmemory", "64mb", "--appendonly", "yes"]
+    # Holds passkeys and Apple ID links. Without them a customer cannot log in again.
+    volumes: ["valkey:/data"]
     healthcheck:
       test: ["CMD-SHELL", "valkey-cli -a '${VALKEY_PASSWORD}' --no-auth-warning ping | grep -q PONG"]
       interval: 5s
@@ -529,6 +531,10 @@ services:
       OPENBANK_EDGE_KEYCLOAK_ADMIN_CLIENT_SECRET: ${CUSTOMER_EDGE_ADMIN_CLIENT_SECRET}
       OPENBANK_WEBAUTHN_KC_CLIENT_SECRET: ${EDGE_WEBAUTHN_CLIENT_SECRET}
       OPENBANK_WEBAUTHN_ENROLLMENT_TICKET_SECRET: ${ENROLLMENT_TICKET_SECRET}
+      # Passkeys and Sign in with Apple stay off until these are set. See README.md.
+      OPENBANK_WEBAUTHN_RP_ID: ${DEMO_PASSKEY_DOMAIN:-localhost}
+      OPENBANK_WEBAUTHN_ORIGIN: https://${DEMO_PASSKEY_DOMAIN:-localhost}
+      OPENBANK_APPLE_AUDIENCE: ${DEMO_APPLE_BUNDLE_ID:-}
       OPENBANK_EDGE_PRODUCT_CATALOG_URL: http://product-catalog.demo.svc:8104
       OPENBANK_UPSTREAM_TLS_TRUST_CERTIFICATE_FILE: /mnt/demo-tls/ca.crt
       OPENBANK_UPSTREAM_TLS_CLIENT_CERTIFICATE_FILE: /mnt/demo-tls/tls.crt
@@ -543,3 +549,4 @@ services:
 volumes:
   postgres-data:
   kafka-data:
+  valkey:

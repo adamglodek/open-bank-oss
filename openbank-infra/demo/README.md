@@ -34,6 +34,15 @@ and both balances change by the amount.
 One step stands in for the app. After a passkey login the edge asks Keycloak for the customer's
 session; the script makes that same call itself.
 
+## Logging in from the app
+
+Set these in the shell before `docker compose up`, or add them to `generated/demo.env`:
+
+| Setting | Turns on |
+| --- | --- |
+| `DEMO_APPLE_BUNDLE_ID` | Sign in with Apple. Without it `/customer/v1/apple/*` answers 503. The bank must reach `appleid.apple.com`. |
+| `DEMO_PASSKEY_DOMAIN` | Passkeys, for example `bank.example.com`. iOS also needs that domain to serve `/.well-known/apple-app-site-association` over https with the app's team and bundle IDs. |
+
 ## Size
 
 All 26 containers together used about 7 GB of memory just after the journey, measured with
