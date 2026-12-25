@@ -5,6 +5,8 @@
 package com.openbank.customeredge.infrastructure.rest
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.node.ObjectNode
+import com.openbank.customeredge.infrastructure.apple.AppleSignInStore
 import com.openbank.customeredge.infrastructure.onboarding.OnboardingFunnelPublisher
 import com.openbank.customeredge.infrastructure.webauthn.EnrollmentTicketService
 import io.smallrye.common.annotation.Blocking
@@ -70,6 +72,8 @@ class OnboardingResource(
 
         private const val STATUS_CREATED = 201
         private const val STATUS_NOT_FOUND = 404
+        private const val STATUS_UNAUTHORIZED = 401
+        private const val STATUS_CONFLICT = 409
 
         // Only the general terms are servable here — the framework agreement is per-party and
         // signed one step later (ADR-0169/0170), never fetched anonymously.
@@ -101,6 +105,9 @@ class OnboardingResource(
 
     @Inject
     lateinit var customerEdge: CustomerEdgeResource
+
+    @Inject
+    lateinit var appleSignIn: AppleSignInStore
 
     @ConfigProperty(name = "openbank.edge.party-service-url")
     lateinit var partyServiceUrl: String
@@ -140,11 +147,32 @@ class OnboardingResource(
                 .entity("""{"error":"legalName must not exceed 500 characters"}""")
                 .type(MediaType.APPLICATION_JSON).build()
         }
+        val linkTicket = node.get("linkTicket") ?: return createParty(body)
+        val partyBody = (node as ObjectNode).also { it.remove("linkTicket") }.toString()
+        return if (linkTicket.isNull) createParty(partyBody) else startWithApple(linkTicket.asText(), partyBody)
+    }
+
+    /**
+     * The link ticket proves which Apple ID is registering. If that person already registered but
+     * never linked, for example because the reply was lost, they get their own customer back. Never
+     * decided by email, which would hand one person's sign-up to another.
+     */
+    private fun startWithApple(linkTicket: String, partyBody: String): Response {
+        val subject = appleSignIn.subjectOf(linkTicket)
+            ?: return jsonError(STATUS_UNAUTHORIZED, "Unknown or expired linkTicket")
+        if (appleSignIn.find(subject) != null) {
+            return jsonError(STATUS_CONFLICT, "This Apple ID already has a customer; sign in with Apple again")
+        }
+        return appleSignIn.unfinishedParty(subject)?.let(::enrollmentResponse)
+            ?: createParty(partyBody) { appleSignIn.rememberUnfinishedParty(subject, it) }
+    }
+
+    private fun createParty(partyBody: String, onCreated: (String) -> Unit = {}): Response {
         // Create party via M2M (party-service requires ROLE_OPERATOR; edge M2M has it).
         // postAnonymous already buffers the upstream body into a String entity, so read it
         // back via getEntity() — readEntity() is a client-side API and throws on a
         // server-built Response.
-        val partyResponse = upstream.postAnonymous("$partyServiceUrl/api/v1/parties", body)
+        val partyResponse = upstream.postAnonymous("$partyServiceUrl/api/v1/parties", partyBody)
         val partyJson = (partyResponse.entity as? String).orEmpty()
         if (partyResponse.status != 201) {
             return Response.status(partyResponse.status)
@@ -159,6 +187,11 @@ class OnboardingResource(
                 .entity("""{"error":"party-service did not return an id"}""")
                 .type(MediaType.APPLICATION_JSON)
                 .build()
+        onCreated(partyId)
+        return enrollmentResponse(partyId)
+    }
+
+    private fun enrollmentResponse(partyId: String): Response {
         // ADR-0066 F2 (native passkey, variant B1): a short-lived HMAC ticket the app can present
         // as a bearer credential to WebAuthnResource's register/begin+complete BEFORE any
         // Keycloak session exists — see EnrollmentTicketService's KDoc for why it can't just be a
@@ -170,6 +203,9 @@ class OnboardingResource(
             .type(MediaType.APPLICATION_JSON)
             .build()
     }
+
+    private fun jsonError(status: Int, message: String): Response =
+        Response.status(status).entity(mapOf("error" to message)).type(MediaType.APPLICATION_JSON).build()
 
     @POST
     @Path("/register")

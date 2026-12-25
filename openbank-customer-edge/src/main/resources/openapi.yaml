@@ -79,7 +79,8 @@ info:
   # 1.109.0 -> 1.110.0 (#15751): additive, POST /credit-applications/{applicationId}/decline-review.
   # 1.110.0 -> 1.111.0: additive — GET /me/protected-account and
   # /me/protected-account/accounts/{accountId} (debtor's own §304c protected-account status).
-  # 1.111.0 -> 1.112.0: additive: Sign in with Apple, POST /apple/nonce, /apple/session, /apple/link.
+  # 1.111.0 -> 1.112.0: additive: Sign in with Apple, POST /apple/nonce, /apple/session, /apple/link,
+  # and optional linkTicket on /onboarding/start.
   version: 1.112.0
   description: >-
     Customer-facing edge proxy (ADR-0065). Single internet-facing entry point for the
@@ -5584,6 +5585,11 @@ paths:
                 $ref: '#/components/schemas/StartOnboardingResponse'
         '400':
           description: Missing required fields
+        '401':
+          description: Unknown or expired linkTicket
+        '409':
+          description: >-
+            The email is already registered, or the Apple ID behind linkTicket already has a customer
         '502':
           description: party-service unavailable
 
@@ -5766,7 +5772,8 @@ paths:
       summary: Link a verified Apple ID to the customer who just registered
       description: >-
         Requires `Authorization: Bearer <enrollmentTicket>` from /onboarding/start, valid for 10
-        minutes, and the link ticket from /apple/session. An Apple ID stays with the first customer
+        minutes, and the link ticket from /apple/session. After a 401 start again at /apple/nonce.
+        After a 5xx the same call can be repeated. An Apple ID stays with the first customer
         it was linked to.
       operationId: appleLink
       security: []
@@ -10275,6 +10282,13 @@ components:
         email:
           type: string
           format: email
+          description: Always send it. party-service requires it and it must be unique.
+        linkTicket:
+          type: string
+          description: >-
+            The link_ticket from /apple/session. If the same Apple ID registered before but never
+            completed /apple/link, that customer is returned with a fresh enrollmentTicket. The other
+            fields are then ignored.
 
     EngagementSurfaceResponse:
       type: object

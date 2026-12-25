@@ -42,10 +42,19 @@ class AppleSignInStore(redis: RedisDataSource, private val objectMapper: ObjectM
 
     fun find(subject: String): LinkedCustomer? = values.get(SUBJECT_KEY + subject)?.let { objectMapper.readValue(it) }
 
+    /** The customer this Apple ID registered but has not linked yet, if sign-up was interrupted. */
+    fun unfinishedParty(subject: String): String? = values.get(UNFINISHED_KEY + subject)
+
+    fun rememberUnfinishedParty(subject: String, partyId: String) {
+        values.setnx(UNFINISHED_KEY + subject, partyId)
+    }
+
     /** Links [subject] unless it is linked already, and returns the customer it is linked to. */
     fun linkIfAbsent(subject: String, customer: LinkedCustomer): LinkedCustomer {
         val created = values.setnx(SUBJECT_KEY + subject, objectMapper.writeValueAsString(customer))
-        return if (created) customer else checkNotNull(find(subject)) { "Apple link disappeared while linking" }
+        val linked = if (created) customer else checkNotNull(find(subject)) { "Apple link disappeared while linking" }
+        keys.del(UNFINISHED_KEY + subject)
+        return linked
     }
 
     private fun randomId(): String = ByteArray(ID_BYTES).also { random.nextBytes(it) }
@@ -55,6 +64,7 @@ class AppleSignInStore(redis: RedisDataSource, private val objectMapper: ObjectM
         const val NONCE_KEY = "edge:apple:nonce:"
         const val TICKET_KEY = "edge:apple:link:"
         const val SUBJECT_KEY = "edge:apple:sub:"
+        const val UNFINISHED_KEY = "edge:apple:unfinished:"
         const val ID_BYTES = 32
 
         // The Apple sheet can include a password and a two-factor code.
