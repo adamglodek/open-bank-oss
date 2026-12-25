@@ -5740,7 +5740,8 @@ demo_only_flags:
   ci_producer: ".github/scripts/check-demo-only-flags.py"
   environments:
     sandbox:
-      paths: ["openbank-infra/gitops/", "openbank-infra/k8s/overlays/sandbox/"]
+      # openbank-infra/demo is the single-machine demo stack: fictitious customers, no real money.
+      paths: ["openbank-infra/gitops/", "openbank-infra/k8s/overlays/sandbox/", "openbank-infra/demo/"]
     local:
       paths: ["openbank-infra/k8s/overlays/local/"]
   non_sandbox_path_tokens: [prod, production, prd, live, staging, stage, uat, preprod]
