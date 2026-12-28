@@ -11,6 +11,9 @@ import com.fasterxml.jackson.dataformat.yaml.YAMLFactory
 import com.networknt.schema.JsonSchemaFactory
 import com.networknt.schema.SchemaValidatorsConfig
 import com.networknt.schema.SpecVersion
+import com.openbank.customeredge.infrastructure.appevents.AppEvent
+import com.openbank.customeredge.infrastructure.appevents.AppEventPublisher
+import com.openbank.customeredge.infrastructure.appevents.AppEventSource
 import com.openbank.customeredge.infrastructure.audit.EdgeAuditPublisher
 import com.openbank.customeredge.infrastructure.credit.CreditFunnelPublisher
 import com.openbank.customeredge.infrastructure.feedback.FeedbackPublisher
@@ -155,6 +158,11 @@ class EdgeAsyncApiPublisherSchemaTest {
                 )
             }
 
+            APP -> {
+                if (message.name != "app.interaction") return null
+                emitAppEvents(AppEventPublisher(mapper, emitter, SimpleMeterRegistry()))
+            }
+
             "openbank.feedback.events" -> {
                 if (message.name != "feedback.submitted") return null
                 val publisher = FeedbackPublisher(mapper, emitter, clock, SimpleMeterRegistry())
@@ -165,6 +173,14 @@ class EdgeAsyncApiPublisherSchemaTest {
             else -> return null
         }
         return sink
+    }
+
+    private fun emitAppEvents(publisher: AppEventPublisher) {
+        fun id() = UUID.randomUUID().toString()
+        val source = AppEventSource(id(), id(), "2026-12", "ios", "0.1.0 (5)")
+        publisher.emit(source, AppEvent(id(), "APP_OPENED", clock.instant(), null, null, null, null))
+        publisher.emit(source, AppEvent(id(), "ELEMENT_TAPPED", clock.instant(), "kyc", "kyc_start", null, null))
+        publisher.emit(source, AppEvent(id(), "OFFER_LEFT", clock.instant(), null, null, "REWARDS_STORY", 1200))
     }
 
     private fun feedback(full: Boolean) = FeedbackSubmission(
@@ -241,6 +257,7 @@ class EdgeAsyncApiPublisherSchemaTest {
         val cases = listOf(
             Case("CreditFunnelEnvelope", CREDIT, "credit.funnel.step", "step", "action"),
             Case("OnboardingFunnelEnvelope", ONBOARDING, "onboarding.funnel.step", "step", "sessionId"),
+            Case("AppInteractionEnvelope", APP, "app.interaction", "name", "consentVersion"),
             Case("FeedbackEnvelope", FEEDBACK, "feedback.submitted", "category", "screenId"),
         )
         for (c in cases) {
@@ -275,6 +292,7 @@ class EdgeAsyncApiPublisherSchemaTest {
         const val MIN_MESSAGES = 27
         const val AUDIT = "openbank.customer.audit"
         const val CREDIT = "openbank.credit.funnel.events"
+        const val APP = "openbank.app.interaction.events"
         const val ONBOARDING = "openbank.onboarding.funnel.events"
         const val FEEDBACK = "openbank.feedback.events"
 

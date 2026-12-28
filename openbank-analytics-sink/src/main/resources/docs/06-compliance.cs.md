@@ -55,6 +55,8 @@ Maskovací pravidla (`PayloadMasker`, viz Data) se používají na události ukl
 | `integrity_anchors` | neomezeně (tamper-evidence musí přežít každý záznam). |
 | `dead_letter_events` | 1 rok (provozní, ne log of record). |
 | `silver_mcp_tool_calls`, `gold_mcp_abuse_indicators` | 90 dní (MCP access/per-party behaviorální fakta). |
+| `silver_app_events` | 13 měsíců (používání aplikace, jen od zákazníků, kteří souhlasili s analytikou). |
+| `openbank.dlq.analytics-sink.app-events-in` | 30 dní; původní záznam o používání aplikace, jen náhodné id instalace. |
 | `erased_subjects` | bez TTL (interní evidence bránící obnovení vymazaného pseudonymu; surové subject UUID, nikdy veřejný report). |
 | `openbank.dlq.analytics-sink.analytics-events-in` | 30 dní; obsahuje původní záznam tak, jak ho producent odeslal, může obsahovat identifikátory stran a vyžaduje omezené operátorské zacházení. |
 | `openbank.dlq.analytics-sink.mcp-channel-in` | 30 dní; původní záznam trvalého selhání může obsahovat surové party UUID a vyžaduje omezené operátorské zacházení. |

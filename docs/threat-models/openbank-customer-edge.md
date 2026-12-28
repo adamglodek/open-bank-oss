@@ -95,6 +95,7 @@ Trust boundaries:
 | I-4 | JWT party_id claim visible to mobile app (native) | JWT is in app memory only; not logged or stored in plaintext. Platform (iOS Keychain) stores tokens. | Low |
 | I-5 | Customer reads another customer's **transaction history** via a guessed `accountId` (transaction-service lists by `accountId` only, no party scope) | **Edge enforces ownership before proxying**: `/customer/v1/transactions` resolves the account via account-service and rejects (403) unless the account's `partyId` equals the JWT party. Stronger than the balance route (I-1) — an explicit re-check, not upstream-trust. | Low — IDOR closed at the edge for the transactions read |
 | I-6 | FX rate sheet (`GET /customer/v1/fx/rates`, `/fx/rates/{base}/{quote}`) leaks customer data | **Intentionally not party-scoped** — the published rate sheet is the same public reference data for every customer, carries no PII and no account/party identifiers. Still `ROLE_CUSTOMER`-gated (no anonymous access, feeds the per-IP rate-limit) and read-only; the edge projects fx-service's record to {base,quote,rate,bid,ask,timestamp} only, never conversion/party history. | Low — no party data on this surface by construction |
+| I-7 | App usage events (`POST /customer/v1/app/events`, anonymous) reveal who a customer is or what they hold, or are collected from somebody who did not agree | A batch without `analyticsConsent: GRANTED` gets 403 and is not read further. The route reads neither a token nor the caller's address, and stores a random installation id the app makes after the customer agreed. Event names are a closed list; screens and elements allow no digits, offers no four digits in a row, so names, e-mail addresses, phone and account numbers do not fit. Rows go to `silver_app_events` for 13 months, never to bronze. Proven by `AppEventsResourceTest`. | Medium: the server cannot check that the customer really agreed, and the gateway's access log could be matched to events by time. Anyone can post invented events, so the figures are not evidence |
 
 ### 3.5 Denial of Service
 
@@ -163,6 +164,7 @@ current Party mandate evidence for company acceptance.
 
 ## 6. Change log
 
+- **2026-12-28**: **App usage events.** New anonymous route `/customer/v1/app/events` and topic `openbank.app.interaction.events` (I-7).
 - **2026-12-25** — **Sign in with Apple.** New anonymous routes `/customer/v1/apple/nonce`, `/session` and `/link` (E-12), off until `openbank.apple.audience` is set. New outbound call to `appleid.apple.com` for the signing keys, at most once a minute for unknown key ids. The cluster's network policy does not admit that host, so enabling this there needs an egress change.
 - **2026-12-18** — **Passkey secrets documented (#19247).** New E-11 and a section on what a leak of the `openbank-edge-webauthn` client secret or the enrolment-ticket key allows, what limits it and how to rotate both. The import parity check now also compares the enforcement mode, resource scopes, policy bindings, the client behind each permission and role composites, so an artifact with enforcement disabled fails the drift job.
 

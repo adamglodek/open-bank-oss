@@ -55,6 +55,8 @@ The masking rules (`PayloadMasker`, see Data) are applied to events stored in br
 | `integrity_anchors` | indefinite (tamper-evidence must outlive every record). |
 | `dead_letter_events` | 1 year (operational, not the log of record). |
 | `silver_mcp_tool_calls`, `gold_mcp_abuse_indicators` | 90 days (MCP access/per-party behavioural facts). |
+| `silver_app_events` | 13 months (app usage, only from customers who agreed to analytics). |
+| `openbank.dlq.analytics-sink.app-events-in` | 30 days; original app usage record, random installation id only. |
 | `erased_subjects` | no TTL (internal evidence preventing recreation of an erased pseudonym; raw subject UUID, never a public report). |
 | `openbank.dlq.analytics-sink.analytics-events-in` | 30 days; holds the original record as the producer sent it, which may contain party identifiers, and requires restricted operator handling. |
 | `openbank.dlq.analytics-sink.mcp-channel-in` | 30 days; original persistent-failure record may contain the raw party UUID and requires restricted operator handling. |

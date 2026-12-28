@@ -128,6 +128,16 @@ spec:
       - resource: { type: topic, name: openbank.dlq.analytics-sink.mcp-channel-in, patternType: literal }
         operations: [Write, Describe]
         host: "*"
+      # App usage, channel `app-events-in`: its topic, its own group and its dead-letter topic.
+      - resource: { type: topic, name: openbank.app.interaction.events, patternType: literal }
+        operations: [Read, Describe]
+        host: "*"
+      - resource: { type: group, name: analytics-sink-app, patternType: literal }
+        operations: [Read]
+        host: "*"
+      - resource: { type: topic, name: openbank.dlq.analytics-sink.app-events-in, patternType: literal }
+        operations: [Write, Describe]
+        host: "*"
       # #5745: SmallRye dead-letter topic for the `analytics-events-in` channel (failure-strategy:
       # dead-letter-queue, set in the service's application.yaml). Without Write here the DLQ
       # send itself FAILS and the consumer wedges on the very failure it was meant to park —

@@ -121,6 +121,7 @@ export const STATIC_ROUTE_INVENTORY: Record<string, { disposition: StaticRouteDi
   "/observability": { disposition: "sidebar-navigation-smoke", path: "/observability" },
   "/observability/stack": { disposition: "static-direct-load-smoke", path: "/observability/stack" },
   "/observability/traces": { disposition: "static-direct-load-smoke", path: "/observability/traces" },
+  "/onboarding/app-usage": { disposition: "static-direct-load-smoke", path: "/onboarding/app-usage" },
   "/onboarding/analytics": { disposition: "static-direct-load-smoke", path: "/onboarding/analytics" },
   "/onboarding": { disposition: "sidebar-navigation-smoke", path: "/onboarding" },
   "/": { disposition: "root-redirect-smoke", path: "/" },

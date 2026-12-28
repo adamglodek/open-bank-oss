@@ -91,6 +91,13 @@ mp:
         topic: openbank.credit.funnel.events
         key.serializer: org.apache.kafka.common.serialization.StringSerializer
         value.serializer: org.apache.kafka.common.serialization.StringSerializer
+      # App usage from customers who agreed to analytics -> analytics-sink -> ClickHouse, kept for 13
+      # months (AppEventPublisher). Never on a topic that lands in bronze.
+      app-events-out:
+        connector: smallrye-kafka
+        topic: openbank.app.interaction.events
+        key.serializer: org.apache.kafka.common.serialization.StringSerializer
+        value.serializer: org.apache.kafka.common.serialization.StringSerializer
       # In-app screen feedback (ADR-0192) -> analytics-sink -> ClickHouse. Metadata + the
       # screenshot's object-store key only; the PNG itself never enters Kafka (FeedbackPublisher).
       feedback-out:
