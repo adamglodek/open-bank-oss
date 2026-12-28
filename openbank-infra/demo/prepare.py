@@ -45,6 +45,7 @@ NAMED_SECRETS = [
     "CUSTOMER_EDGE_ADMIN_CLIENT_SECRET",
     "EDGE_WEBAUTHN_CLIENT_SECRET",
     "KYC_AFTER_ANSWERS_CLIENT_SECRET",
+    "CLICKHOUSE_PASSWORD",
 ]
 MCP_PROVIDER_PREFIX = "openbank-mcp"
 
@@ -60,7 +61,8 @@ def load_env():
         values.setdefault(name, secrets.token_hex(24))
     # The payment worker refuses to start without the full Git SHA it was built from.
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=DEMO, check=True, capture_output=True, text=True)
-    values["DEMO_BUILD_ID"] = head.stdout.strip()
+    # build.sh records the commit it builds, so keep that one: the running images still carry it.
+    values.setdefault("DEMO_BUILD_ID", head.stdout.strip())
     return values
 
 
@@ -171,6 +173,10 @@ def message_overrides():
             if doc and doc["kind"] == "ConfigMap" and "override.properties" in doc.get("data", {}):
                 service = doc["metadata"]["name"].removesuffix("-msg-override")
                 write(target / f"{service}.properties", doc["data"]["override.properties"])
+    # This one also carries the platform's Kafka certificates, which the demo does not use.
+    analytics = config_map("analytics", "analytics-sink-msg-override")["override.properties"]
+    kept = [line for line in analytics.splitlines() if line.startswith("mp.messaging.")]
+    write(target / "analytics-sink.properties", "\n".join(["config_ordinal=500", *kept]) + "\n")
 
 
 def self_signed(name, subject, *extra):

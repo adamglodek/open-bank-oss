@@ -51,6 +51,14 @@ start with `DEMO_EDGE_BIND=0.0.0.0`. The app calls `https://<name>:8443/customer
 customer API, so do this only at home and with invented details. The admin console and Keycloak stay on
 the computer itself.
 
+## Seeing a sign-up that has only started
+
+The console's Onboarding page lists customers, and a customer exists only after `POST /onboarding/start`.
+The screens before that are on Onboarding, Conversion (`/onboarding/analytics`): the app reports each
+step to `POST /onboarding/events`, and the analytics sink stores it in ClickHouse. A step is there about
+a second later, but the page does not reload by itself, so press Refresh. The steps are anonymous; the
+page counts sign-ups and does not name anyone.
+
 ## KYC after the questions
 
 By default a customer is approved seconds after registering, before they answer anything. To see a case
@@ -74,7 +82,7 @@ realm once.
 ## Size
 
 The 26 containers of the first version together used about 7 GB of memory just after the journey, measured with
-`docker stats` on a 16 GB machine.
+`docker stats` on a 16 GB machine. The analytics sink and ClickHouse add about 0.3 GB.
 
 ## How it differs from the platform
 

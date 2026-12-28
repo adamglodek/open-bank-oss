@@ -497,6 +497,51 @@ services:
     depends_on:
       transaction-service: {condition: service_healthy}
 
+  # The console's Onboarding Conversion page: every step a customer takes in the app, from the first
+  # screen, travels from the customer edge over Kafka to ClickHouse.
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8-alpine
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_DB: openbank_analytics
+      CLICKHOUSE_USER: analytics
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    mem_limit: 768m
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - ./clickhouse-small.xml:/etc/clickhouse-server/config.d/small.xml:ro
+      - ./clickhouse-init.sh:/docker-entrypoint-initdb.d/01-schema.sh:ro
+      - ../../openbank-analytics-sink/src/main/resources/clickhouse:/migrations:ro
+    healthcheck:
+      # Not localhost: the init-time server answers there before the tables exist.
+      test: ["CMD-SHELL", "wget -qO- http://$$(hostname -i):8123/ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  analytics-sink:
+    <<: *service
+    networks: {default: {aliases: [openbank-analytics-sink]}}
+    image: openbank-demo/analytics-sink:local
+    build:
+      context: ../../openbank-analytics-sink/build/quarkus-app
+      dockerfile: ${PWD}/Dockerfile
+    environment:
+      <<: *env
+      # Also fixed when the service is built, see build.sh.
+      ANALYTICS_SINK_TYPE: clickhouse
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      QUARKUS_CONFIG_LOCATIONS: /mnt/msg-config/override.properties
+    volumes:
+      - ./generated/tls:/mnt/demo-tls:ro
+      - ./generated/msg-config/analytics-sink.properties:/mnt/msg-config/override.properties:ro
+    depends_on:
+      kafka: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+      clickhouse: {condition: service_healthy}
+
   # Optional demo automation, not a bank service. See "KYC after the questions" in README.md.
   kyc-after-answers:
     image: python:3.13-alpine
@@ -533,6 +578,9 @@ services:
       KEYCLOAK_REALM: openbank
       KEYCLOAK_CLIENT_ID: openbank-admin-ui
       KEYCLOAK_CLIENT_SECRET: ${ADMINUI_CLIENT_SECRET}
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_USER: analytics
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
       PRODUCT_CATALOG_URL: http://product-catalog.demo.svc:8104
       DOMESTIC_SERVICE_URL: http://domestic-payment.demo.svc:8116
     ports:
@@ -582,4 +630,5 @@ services:
 volumes:
   postgres-data:
   kafka-data:
+  clickhouse-data:
   valkey:
