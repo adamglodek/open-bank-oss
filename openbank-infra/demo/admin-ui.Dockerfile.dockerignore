@@ -1,0 +1,6 @@
+# The console's own .dockerignore leaves out the host build this image packages.
+*
+!.next/standalone
+!.next/static
+!public
+!*.json

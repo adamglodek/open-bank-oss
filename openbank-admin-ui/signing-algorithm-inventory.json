@@ -614,6 +614,28 @@
       "realm": null,
       "signer": "unknown",
       "exposure": "internal",
+      "file": "openbank-customer-edge/src/main/kotlin/com/openbank/customeredge/infrastructure/apple/AppleIdentityTokenVerifier.kt",
+      "id": "code-signer:openbank-customer-edge%2Fsrc%2Fmain%2Fkotlin%2Fcom%2Fopenbank%2Fcustomeredge%2Finfrastructure%2Fapple%2FAppleIdentityTokenVerifier.kt",
+      "kind": "code-signer",
+      "subject": "openbank-customer-edge: AppleIdentityTokenVerifier.kt",
+      "algorithm": "RSA",
+      "implicit": false,
+      "family": "RSA",
+      "exception": null,
+      "pqStatus": "classical-exception",
+      "pq": {
+        "counterparty": "Apple (Sign in with Apple)",
+        "reviewDate": "2027-06-30",
+        "reason": "Apple signs its identity tokens with RS256; the edge only verifies them and signs nothing.",
+        "owner": "platform-security",
+        "issue": "#18533",
+        "evidence": null
+      }
+    },
+    {
+      "realm": null,
+      "signer": "unknown",
+      "exposure": "internal",
       "file": "openbank-delegation-service/src/main/kotlin/com/openbank/delegation/domain/model/ApprovalReceipt.kt",
       "id": "code-signer:openbank-delegation-service%2Fsrc%2Fmain%2Fkotlin%2Fcom%2Fopenbank%2Fdelegation%2Fdomain%2Fmodel%2FApprovalReceipt.kt",
       "kind": "code-signer",

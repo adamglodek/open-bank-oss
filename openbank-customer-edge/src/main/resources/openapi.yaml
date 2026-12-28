@@ -79,7 +79,9 @@ info:
   # 1.109.0 -> 1.110.0 (#15751): additive, POST /credit-applications/{applicationId}/decline-review.
   # 1.110.0 -> 1.111.0: additive — GET /me/protected-account and
   # /me/protected-account/accounts/{accountId} (debtor's own §304c protected-account status).
-  version: 1.111.0
+  # 1.111.0 -> 1.112.0: additive: Sign in with Apple, POST /apple/nonce, /apple/session, /apple/link,
+  # and optional linkTicket on /onboarding/start.
+  version: 1.112.0
   description: >-
     Customer-facing edge proxy (ADR-0065). Single internet-facing entry point for the
     retail customer app. Validates JWTs from the openbank-customers Keycloak realm,
@@ -5583,6 +5585,11 @@ paths:
                 $ref: '#/components/schemas/StartOnboardingResponse'
         '400':
           description: Missing required fields
+        '401':
+          description: Unknown or expired linkTicket
+        '409':
+          description: >-
+            The email is already registered, or the Apple ID behind linkTicket already has a customer
         '502':
           description: party-service unavailable
 
@@ -5702,6 +5709,95 @@ paths:
           description: Malformed request or unknown/expired challenge
         '401':
           description: Unknown credential or assertion verification failed
+
+  /apple/nonce:
+    post:
+      tags: [Sign in with Apple]
+      summary: Get a single-use nonce for Sign in with Apple
+      description: >-
+        Unauthenticated. Pass the value unchanged as `ASAuthorizationAppleIDRequest.nonce`. It is
+        valid for 10 minutes and for one call to /apple/session.
+      operationId: appleNonce
+      security: []
+      responses:
+        '200':
+          description: Nonce
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppleNonce'
+        '503':
+          description: Sign in with Apple is not configured in this environment
+
+  /apple/session:
+    post:
+      tags: [Sign in with Apple]
+      summary: Exchange Apple's identity token for a customer session
+      description: >-
+        Unauthenticated. Verifies the token's signature, issuer, audience, expiry and nonce. An
+        Apple ID linked to a customer gets the same session as a passkey login. A new Apple ID gets
+        202 with a link ticket, valid for 30 minutes: register with /onboarding/start, then call
+        /apple/link. Refresh and revoke work as for passkey sessions.
+      operationId: appleSession
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppleSessionRequest'
+      responses:
+        '200':
+          description: Session tokens
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+        '202':
+          description: Apple ID verified, but no customer is linked to it yet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppleLinkRequired'
+        '400':
+          description: identity_token is missing
+        '401':
+          description: Invalid identity token, or an unknown, expired or used nonce
+        '503':
+          description: Not configured in this environment, or Apple's signing keys are unavailable
+
+  /apple/link:
+    post:
+      tags: [Sign in with Apple]
+      summary: Link a verified Apple ID to the customer who just registered
+      description: >-
+        Requires `Authorization: Bearer <enrollmentTicket>` from /onboarding/start, valid for 10
+        minutes, and the link ticket from /apple/session. After a 401 start again at /apple/nonce.
+        After a 5xx the same call can be repeated. An Apple ID stays with the first customer
+        it was linked to.
+      operationId: appleLink
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppleLinkRequest'
+      responses:
+        '200':
+          description: Linked, with session tokens
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+        '400':
+          description: link_ticket is missing
+        '401':
+          description: Invalid or expired enrollment ticket or link ticket
+        '409':
+          description: This Apple ID already belongs to another customer
+        '503':
+          description: Sign in with Apple is not configured in this environment
 
   # --- Cards (lifecycle) ---------------------------------------------------
   # PCI: every card read is masked-PAN only, with exactly one exception — POST /cards/{id}/details,
@@ -10186,6 +10282,13 @@ components:
         email:
           type: string
           format: email
+          description: Always send it. party-service requires it and it must be unique.
+        linkTicket:
+          type: string
+          description: >-
+            The link_ticket from /apple/session. If the same Apple ID registered before but never
+            completed /apple/link, that customer is returned with a fresh enrollmentTicket. The other
+            fields are then ignored.
 
     EngagementSurfaceResponse:
       type: object
@@ -10450,6 +10553,27 @@ components:
         user_handle:
           type: string
           description: base64url
+
+    AppleNonce:
+      type: object
+      required: [nonce]
+      properties:
+        nonce: {type: string}
+    AppleSessionRequest:
+      type: object
+      required: [identity_token]
+      properties:
+        identity_token: {type: string, description: '`ASAuthorizationAppleIDCredential.identityToken` as text'}
+    AppleLinkRequired:
+      type: object
+      required: [link_ticket]
+      properties:
+        link_ticket: {type: string}
+    AppleLinkRequest:
+      type: object
+      required: [link_ticket]
+      properties:
+        link_ticket: {type: string}
 
     TokenPair:
       type: object
