@@ -53,7 +53,7 @@ export default function AppUsagePage() {
           setState({ usage: null, failure: 'unauthorized', loading: false })
           return
         }
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        if (!res.ok) throw new Error('app usage unavailable')
         setState({ usage: await res.json(), failure: null, loading: false })
       } catch {
         if (!controller.signal.aborted) setState({ usage: null, failure: 'unreachable', loading: false })
