@@ -153,7 +153,9 @@ def certificates():
         return
     tls.mkdir(parents=True, exist_ok=True)
     subprocess.run(
-        ["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+        ["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
+         # LibreSSL on macOS otherwise writes explicit curve parameters, which Java cannot read.
+         "-pkeyopt", "ec_param_enc:named_curve", "-nodes",
          "-days", "365", "-subj", "/CN=openbank-demo", "-keyout", str(tls / "tls.key"), "-out", str(tls / "tls.crt")],
         check=True, capture_output=True,
     )
