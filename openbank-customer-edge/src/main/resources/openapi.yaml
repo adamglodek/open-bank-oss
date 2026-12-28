@@ -81,7 +81,8 @@ info:
   # /me/protected-account/accounts/{accountId} (debtor's own §304c protected-account status).
   # 1.111.0 -> 1.112.0: additive: Sign in with Apple, POST /apple/nonce, /apple/session, /apple/link,
   # and optional linkTicket on /onboarding/start.
-  version: 1.112.0
+  # 1.112.0 -> 1.113.0: additive: POST /app/events.
+  version: 1.113.0
   description: >-
     Customer-facing edge proxy (ADR-0065). Single internet-facing entry point for the
     retail customer app. Validates JWTs from the openbank-customers Keycloak realm,
@@ -5534,6 +5535,37 @@ paths:
         '502':
           description: document-service templates unavailable, or the render failed
 
+  /app/events:
+    post:
+      tags: [App usage]
+      summary: Record what a customer who agreed to analytics does in the app
+      description: >-
+        Unauthenticated; send it without an Authorization header. Up to 50 events per batch and
+        32,768 characters. Events are checked one by one: the answer says how many were accepted,
+        and a rejected event is not worth sending again. Sending a batch again is safe, because each
+        event keeps its id. Accepted events are kept for 13 months.
+      operationId: recordAppEvents
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppEventBatch'
+      responses:
+        '202':
+          description: Batch read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppEventBatchResult'
+        '400':
+          description: Malformed body, or an invalid value outside the events list
+        '403':
+          description: analyticsConsent is not GRANTED
+        '413':
+          description: Request body too large
+
   /onboarding/events:
     post:
       tags: [Onboarding]
@@ -10441,6 +10473,98 @@ components:
           type: string
           description: Support-quotable handle for this submission.
           example: FB-3F9A21C0B7D4
+
+    AppEventBatch:
+      type: object
+      required: [analyticsConsent, consentVersion, installId, sessionId, platform, appVersion, events]
+      properties:
+        analyticsConsent:
+          type: string
+          enum: [GRANTED]
+          description: The customer agreed to analytics in the app. Without it nothing may be sent.
+        consentVersion:
+          type: string
+          pattern: '^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$'
+          description: Which wording the customer agreed to.
+          example: 2026-12
+        installId:
+          type: string
+          format: uuid
+          description: >-
+            Random, made by the app after the customer agreed. The app deletes it when the customer
+            switches analytics off.
+        sessionId:
+          type: string
+          format: uuid
+          description: Random, new each time the app is opened. Not the onboarding sessionId.
+        platform:
+          type: string
+          enum: [ios, android]
+        appVersion:
+          type: string
+          example: 0.1.0 (5)
+        events:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/AppEvent'
+
+    AppEvent:
+      type: object
+      required: [id, name, occurredAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Made once per event and kept when the batch is sent again.
+        name:
+          type: string
+          enum:
+            - APP_FIRST_OPENED
+            - APP_OPENED
+            - APP_BACKGROUNDED
+            - SCREEN_VIEWED
+            - SCREEN_LEFT
+            - ELEMENT_TAPPED
+            - OFFER_VIEWED
+            - OFFER_LEFT
+            - OFFER_TAPPED
+            - ONBOARDING_STARTED
+            - ONBOARDING_COMPLETED
+            - KYC_STARTED
+            - KYC_COMPLETED
+        occurredAt:
+          type: string
+          format: date-time
+          description: UTC. At most 7 days old and at most 5 minutes ahead.
+        screen:
+          type: string
+          pattern: '^[a-z][a-z_]{0,47}$'
+          description: Required for SCREEN_VIEWED, SCREEN_LEFT and ELEMENT_TAPPED.
+        element:
+          type: string
+          pattern: '^[a-z][a-z_]{0,47}$'
+          description: Required for ELEMENT_TAPPED.
+        offer:
+          type: string
+          pattern: '^(?!.*[0-9]{4})[A-Z][A-Z0-9_]{0,47}$'
+          description: Required for OFFER_VIEWED, OFFER_LEFT and OFFER_TAPPED.
+        durationMs:
+          type: integer
+          minimum: 0
+          maximum: 3600000
+          description: >-
+            Required for SCREEN_LEFT and OFFER_LEFT. Time on screen while the app was in front.
+
+    AppEventBatchResult:
+      type: object
+      required: [accepted, rejected]
+      properties:
+        accepted:
+          type: integer
+        rejected:
+          type: integer
 
     OnboardingFunnelEvent:
       type: object

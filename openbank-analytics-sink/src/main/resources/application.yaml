@@ -200,6 +200,30 @@ mp:
         # Only after this image deploys may a follow-up name mcp-channel-in in override.properties;
         # doing both at once makes the old image fail boot with SRMSG00071 (msg-channel-image-parity).
 
+      app-events-in:
+        # App usage from customers who agreed to analytics -> silver_app_events, 13 months. Its own
+        # channel because analytics-events-in writes everything to bronze (10 years).
+        connector: smallrye-kafka
+        client:
+          id: analytics-sink-app-${quarkus.uuid}
+        topics: openbank.app.interaction.events
+        value.deserializer: org.apache.kafka.common.serialization.StringDeserializer
+        failure-strategy: dead-letter-queue
+        dead-letter-queue:
+          topic: openbank.dlq.analytics-sink.app-events-in
+          key:
+            serializer: org.apache.kafka.common.serialization.StringSerializer
+          value:
+            serializer: org.apache.kafka.common.serialization.StringSerializer
+        # NESTED, so the connector does read them (a dotted leaf would be registered quoted, #686).
+        # Not in override.properties: naming a channel there that the running image lacks stops it
+        # from booting (SRMSG00071). Proven against a real broker by AppEventsChannelIT.
+        group:
+          id: analytics-sink-app
+        auto:
+          offset:
+            reset: earliest
+
 "%dev":
   quarkus:
     log:

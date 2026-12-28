@@ -9,7 +9,7 @@ import { useLanguage } from '@/lib/i18n/LanguageContext'
 import { bi, pick, type Bilingual } from '@/lib/i18n/bilingual'
 import { classifyBffFailure, svcUrl } from '@/lib/services/bff'
 import { DataUnavailable, type UnavailableKind } from '@/components/feedback/DataUnavailable'
-import { ClipboardList, RefreshCw, ChevronRight, X, TrendingUp } from 'lucide-react'
+import { ClipboardList, RefreshCw, ChevronRight, X, Smartphone, TrendingUp } from 'lucide-react'
 import Link from 'next/link'
 import { Drawer, PageHeader, ShortId } from '@/components/ui'
 import { Can } from '@/components/auth/AuthGuard'
@@ -172,6 +172,10 @@ export default function OnboardingPage() {
           <Link href="/onboarding/analytics" className="btn btn-secondary" style={{ textDecoration: 'none' }}>
             <TrendingUp size={13} style={{ color: 'var(--accent)' }} />
             {t('Konverze', 'Conversion')}
+          </Link>
+          <Link href="/onboarding/app-usage" className="btn btn-secondary" style={{ textDecoration: 'none' }}>
+            <Smartphone size={13} aria-hidden="true" style={{ color: 'var(--accent)' }} />
+            {t('Používání aplikace', 'App usage')}
           </Link>
           <button className="btn btn-secondary" type="button" onClick={refresh} disabled={loading || countsLoading}
             aria-busy={loading || countsLoading} aria-label={t('Obnovit onboarding', 'Refresh onboarding')}>

@@ -73,6 +73,14 @@ Masking is **conservative allow-by-default**: a recognised key is masked irrever
 
 See Operations for replay. The MCP channel has its own dead-letter topic, described below.
 
+## App usage
+
+`app-events-in` reads `openbank.app.interaction.events`, which customer-edge writes only for customers
+who agreed to analytics, into `silver_app_events`. Rows expire 13 months after `occurred_at` and never
+reach bronze. The key is a random installation id; no column can hold a customer id, an address or free
+text. `gold_app_events` removes duplicates and synthetic traffic, and `gold_app_install_milestones` says
+how far each installation got. The admin console shows both under Onboarding, App usage.
+
 ## Customer MCP channel (ADR-0384)
 
 `mcp-channel-in` is separate from `analytics-events-in` and is disabled by default. It consumes three

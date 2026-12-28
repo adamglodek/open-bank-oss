@@ -91,3 +91,20 @@ spec:
   config:
     retention.ms: 604800000
     cleanup.policy: delete
+---
+# App usage from customers who agreed to analytics, produced by customer-edge's AppEventPublisher and
+# consumed by analytics-sink's app-events-in into silver_app_events (13 months). Never add it to
+# analytics-events-in: that channel writes to bronze, which is kept for at least 10 years.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: openbank.app.interaction.events
+  namespace: messaging
+  labels:
+    strimzi.io/cluster: openbank-cluster
+spec:
+  partitions: 1
+  replicas: 1
+  config:
+    retention.ms: 604800000
+    cleanup.policy: delete

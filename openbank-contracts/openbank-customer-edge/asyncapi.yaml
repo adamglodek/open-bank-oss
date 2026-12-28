@@ -16,7 +16,7 @@ asyncapi: 3.0.0
 
 info:
   title: OpenBank Customer Edge — events
-  version: 1.3.0
+  version: 1.4.0
   description: |
     Customer-edge is a BFF, not an aggregate owner, so it publishes no domain events. What it does
     publish is TELEMETRY about journeys that happen in the app, and this contract covers the
@@ -153,6 +153,17 @@ channels:
     messages:
       onboarding.funnel.step:
         $ref: '#/components/messages/onboardingFunnelStep'
+
+  appInteractionEvents:
+    address: openbank.app.interaction.events
+    title: App usage, from customers who agreed to analytics
+    description: |
+      Written from an anonymous endpoint that refuses a batch without the customer's agreement.
+      Keyed by a random installation id, never by a customer. analytics-sink keeps it for 13 months
+      in `silver_app_events`; it must not be added to a channel that writes to bronze.
+    messages:
+      app.interaction:
+        $ref: '#/components/messages/appInteraction'
 
   feedbackEvents:
     address: openbank.feedback.events
@@ -456,6 +467,14 @@ components:
       payload:
         $ref: '#/components/schemas/OnboardingFunnelEnvelope'
 
+    appInteraction:
+      name: app.interaction
+      title: One thing that happened in the app
+      contentType: application/json
+      description: Emitted by `AppEventPublisher.emit`.
+      payload:
+        $ref: '#/components/schemas/AppInteractionEnvelope'
+
     feedbackSubmitted:
       name: feedback.submitted
       title: One in-app screen-feedback submission (metadata only)
@@ -661,6 +680,56 @@ components:
                   type: string
               additionalProperties:
                 type: string
+
+    AppInteractionEnvelope:
+      description: The app usage body (`AppEventPublisher.emit`).
+      allOf:
+        - $ref: '#/components/schemas/AnalyticsEnvelope'
+        - type: object
+          required: [eventId]
+          properties:
+            eventId:
+              type: string
+              format: uuid
+              description: Made by the app, so a batch that is sent again does not count twice.
+            eventType:
+              const: app.interaction
+            aggregateType:
+              const: APP_INSTALL
+            aggregateId:
+              type: string
+              format: uuid
+              description: The random installation id, never an identity.
+            payload:
+              type: object
+              additionalProperties: false
+              required: [installId, sessionId, consentVersion, platform, appVersion, name]
+              properties:
+                installId: {type: string, format: uuid}
+                sessionId: {type: string, format: uuid}
+                consentVersion: {type: string}
+                platform: {type: string, enum: [ios, android]}
+                appVersion: {type: string}
+                name:
+                  type: string
+                  enum:
+                    - APP_FIRST_OPENED
+                    - APP_OPENED
+                    - APP_BACKGROUNDED
+                    - SCREEN_VIEWED
+                    - SCREEN_LEFT
+                    - ELEMENT_TAPPED
+                    - OFFER_VIEWED
+                    - OFFER_LEFT
+                    - OFFER_TAPPED
+                    - ONBOARDING_STARTED
+                    - ONBOARDING_COMPLETED
+                    - KYC_STARTED
+                    - KYC_COMPLETED
+                screen: {type: string}
+                element: {type: string}
+                offer: {type: string}
+                durationMs: {type: integer, minimum: 0, maximum: 3600000}
 
     FeedbackEnvelope:
       description: The screen-feedback body (`FeedbackPublisher.emit`).

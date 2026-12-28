@@ -73,6 +73,14 @@ Maskování je **konzervativní allow-by-default**: rozpoznaný klíč je nevrat
 
 Přehrání viz Provoz. MCP kanál má vlastní dead-letter topic, popsaný níže.
 
+## Používání aplikace
+
+`app-events-in` čte `openbank.app.interaction.events`, kam customer-edge zapisuje jen za zákazníky, kteří
+souhlasili s analytikou, a ukládá je do `silver_app_events`. Řádky expirují 13 měsíců po `occurred_at` a
+nikdy se nedostanou do bronze. Klíčem je náhodné id instalace; žádný sloupec nepojme id zákazníka, adresu
+ani volný text. `gold_app_events` odstraňuje duplicity a syntetický provoz a `gold_app_install_milestones`
+říká, kam se každá instalace dostala. Admin konzole obojí ukazuje v části Onboarding, Používání aplikace.
+
 ## Zákaznický MCP kanál (ADR-0384)
 
 `mcp-channel-in` je oddělený od `analytics-events-in` a ve výchozím stavu je vypnutý. Přijímá tři

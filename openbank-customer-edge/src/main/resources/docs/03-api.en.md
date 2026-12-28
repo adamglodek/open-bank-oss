@@ -177,7 +177,7 @@ The edge returns small JSON error envelopes of the shape `{"error":"…"}` it ge
 
 **None.** The edge is a stateless proxy — it owns no outbox and publishes no domain events. Audit-relevant events are emitted by the upstream services it calls (account, payment, sca, party).
 
-It does publish customer-audit and telemetry records, described in `openbank-contracts/openbank-customer-edge/asyncapi.yaml`. The customer audit events (`openbank.customer.audit`) are a FLAT body, described by the `AuditEvent` schema, with a producer-minted `eventId`. The credit-funnel, onboarding-funnel and feedback streams use their own envelopes (`CreditFunnelEnvelope`, `OnboardingFunnelEnvelope`, `FeedbackEnvelope`, built on `AnalyticsEnvelope`). `EdgeAsyncApiPublisherSchemaTest` enforces that every AsyncAPI message validates against the schema it references when the real publisher emits it.
+It does publish customer-audit and telemetry records, described in `openbank-contracts/openbank-customer-edge/asyncapi.yaml`. The customer audit events (`openbank.customer.audit`) are a FLAT body, described by the `AuditEvent` schema, with a producer-minted `eventId`. The credit-funnel, onboarding-funnel and feedback streams use their own envelopes (`CreditFunnelEnvelope`, `OnboardingFunnelEnvelope`, `FeedbackEnvelope`, and `AppInteractionEnvelope` for app usage from customers who agreed to analytics, built on `AnalyticsEnvelope`). `EdgeAsyncApiPublisherSchemaTest` enforces that every AsyncAPI message validates against the schema it references when the real publisher emits it.
 
 ## Versioning
 

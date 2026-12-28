@@ -73,6 +73,14 @@ spec:
           patternType: literal
         operations: [Write, Describe]
         host: "*"
+      # Producer: AppEventPublisher -> openbank.app.interaction.events. Write only; the consumer is
+      # analytics-sink.
+      - resource:
+          type: topic
+          name: openbank.app.interaction.events
+          patternType: literal
+        operations: [Write, Describe]
+        host: "*"
       # Producer: FeedbackPublisher -> openbank.feedback.events (ADR-0192 screen feedback).
       # Write only; the consumer is analytics-sink. Without this grant the produce is denied and
       # the submission silently never reaches the warehouse — the sepa-instant/swift failure mode.
