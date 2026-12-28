@@ -39,7 +39,7 @@ class AppEventsConsumerTest {
         clock = Clock.systemUTC()
     }
 
-    private fun consume(payload: String) = runBlocking {
+    private fun consume(payload: String): Unit = runBlocking {
         consumer.consume(
             Message.of(
                 payload,
