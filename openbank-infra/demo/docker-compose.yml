@@ -544,7 +544,8 @@ services:
       - ./generated/tls:/mnt/demo-tls:ro
       - ./generated/msg-config/customer-edge.properties:/mnt/msg-config/override.properties:ro
     ports:
-      - "127.0.0.1:8128:8128"
+      # The customer API is the only part that may be opened to the local network. See README.md.
+      - "${DEMO_EDGE_BIND:-127.0.0.1}:8128:8128"
 
 volumes:
   postgres-data:

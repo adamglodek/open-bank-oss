@@ -43,6 +43,11 @@ Set these in the shell before `docker compose up`, or add them to `generated/dem
 | `DEMO_APPLE_BUNDLE_ID` | Sign in with Apple. Without it `/customer/v1/apple/*` answers 503. The bank must reach `appleid.apple.com`. |
 | `DEMO_PASSKEY_DOMAIN` | Passkeys, for example `bank.example.com`. iOS also needs that domain to serve `/.well-known/apple-app-site-association` over https with the app's team and bundle IDs. |
 
+An iPhone on the same Wi-Fi can use the bank when `DEMO_EDGE_BIND=0.0.0.0` is set. The app then calls
+`http://<computer-name>.local:8128/customer/v1`. Everyone on that network can reach the customer API, and
+the traffic is not encrypted, so use it only at home and with invented details. The admin console and
+Keycloak stay on the computer itself.
+
 ## Size
 
 All 26 containers together used about 7 GB of memory just after the journey, measured with
