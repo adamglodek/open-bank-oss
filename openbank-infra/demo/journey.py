@@ -114,6 +114,12 @@ def onboard(name, run):
     party_id = expect(call("POST", f"{EDGE}/onboarding/start", body), 201)["partyId"]
     print(f"   {name} registered as customer {party_id}")
     token = session(party_id, name, email)
+    answers = {
+        "purpose": ["EVERYDAY_BANKING"], "incomeSources": ["EMPLOYMENT"], "occupation": "EMPLOYED",
+        "expectedMonthlyTurnover": "UP_TO_30K", "cashIntensive": False, "pep": {"isPep": False},
+        "taxResidencies": ["CZ"], "usPerson": False, "truthful": True,
+    }
+    expect(call("PUT", f"{EDGE}/me/aml-profile", answers, token), 200)
 
     def active_current_account():
         body = expect(call("GET", f"{EDGE}/accounts", token=token), 200)

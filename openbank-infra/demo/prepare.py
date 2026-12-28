@@ -44,6 +44,7 @@ NAMED_SECRETS = [
     "NEXTAUTH_SECRET",
     "CUSTOMER_EDGE_ADMIN_CLIENT_SECRET",
     "EDGE_WEBAUTHN_CLIENT_SECRET",
+    "KYC_AFTER_ANSWERS_CLIENT_SECRET",
 ]
 MCP_PROVIDER_PREFIX = "openbank-mcp"
 
@@ -84,6 +85,33 @@ def render(template, values):
     # The console is served on https in the platform and at DEMO_ADMIN_URL here.
     text = text.replace("https://__ADMIN_HOST__", os.environ.get("DEMO_ADMIN_URL", "http://localhost:3000"))
     return json.loads(re.sub(r"__([A-Z0-9_]+)__", substitute, text))
+
+
+def add_kyc_after_answers(realm, secret):
+    """The login of kyc_after_answers.py: its own name in the audit trail and only the KYC roles."""
+    client = "demo-kyc-after-answers"
+    roles = ["ROLE_KYC", "ROLE_KYC_OPENER", "ROLE_KYC_REVIEWER"]
+    realm["clients"].append({
+        "clientId": client,
+        "name": "Demo automation: KYC after the questions",
+        "enabled": True,
+        "publicClient": False,
+        "standardFlowEnabled": False,
+        "directAccessGrantsEnabled": False,
+        "serviceAccountsEnabled": True,
+        "fullScopeAllowed": False,
+        "protocol": "openid-connect",
+        "defaultClientScopes": ["profile", "roles"],
+        "secret": secret,
+    })
+    realm["scopeMappings"].append({"client": client, "roles": roles})
+    realm["users"].append({
+        "username": f"service-account-{client}",
+        "enabled": True,
+        "serviceAccountClientId": client,
+        "realmRoles": roles,
+    })
+    return realm
 
 
 def drop_mcp(realm):
@@ -145,30 +173,46 @@ def message_overrides():
                 write(target / f"{service}.properties", doc["data"]["override.properties"])
 
 
-def certificates():
-    """A throwaway key pair. The production profile refuses to start without client TLS files,
-    although every call inside the compose network is plain HTTP."""
+def self_signed(name, subject, *extra):
     tls = OUT / "tls"
-    if (tls / "tls.key").exists():
-        return
     tls.mkdir(parents=True, exist_ok=True)
     subprocess.run(
         ["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
          # LibreSSL on macOS otherwise writes explicit curve parameters, which Java cannot read.
-         "-pkeyopt", "ec_param_enc:named_curve", "-nodes",
-         "-days", "365", "-subj", "/CN=openbank-demo", "-keyout", str(tls / "tls.key"), "-out", str(tls / "tls.crt")],
+         "-pkeyopt", "ec_param_enc:named_curve", "-nodes", "-sha256", "-days", "365",
+         "-subj", f"/CN={subject}", *extra, "-keyout", str(tls / f"{name}.key"), "-out", str(tls / f"{name}.crt")],
         check=True, capture_output=True,
     )
-    (tls / "ca.crt").write_bytes((tls / "tls.crt").read_bytes())
     # Read by the unprivileged container user; generated/ itself is private to the owner.
-    (tls / "tls.key").chmod(0o644)
+    (tls / f"{name}.key").chmod(0o644)
+
+
+def certificates():
+    """Throwaway key pairs: one because the production profile refuses to start without client TLS
+    files, although every call inside the compose network is plain HTTP, and one that serves the
+    customer API to a phone. The second is replaced only when DEMO_LAN_HOST changes, because the app
+    pins it."""
+    tls = OUT / "tls"
+    if not (tls / "tls.key").exists():
+        self_signed("tls", "openbank-demo")
+        (tls / "ca.crt").write_bytes((tls / "tls.crt").read_bytes())
+    host = os.environ.get("DEMO_LAN_HOST", "")
+    if host and not re.fullmatch(r"[A-Za-z0-9.-]+", host):
+        raise SystemExit(f"DEMO_LAN_HOST is not a host name: {host}")
+    names = ",".join(f"DNS:{name}" for name in ["localhost", host] if name)
+    issued_for = tls / "lan.names"
+    if (tls / "lan.key").exists() and (not host or issued_for.read_text() == names):
+        return
+    self_signed("lan", host or "localhost", "-addext", f"subjectAltName={names}", "-addext", "extendedKeyUsage=serverAuth")
+    issued_for.write_text(names)
 
 
 def main():
     OUT.mkdir(mode=0o700, exist_ok=True)
     values = load_env()
     write_env(values)
-    write(OUT / "realms" / "openbank-realm.json", json.dumps(render("realm-template.json", values)))
+    staff = add_kyc_after_answers(render("realm-template.json", values), values["KYC_AFTER_ANSWERS_CLIENT_SECRET"])
+    write(OUT / "realms" / "openbank-realm.json", json.dumps(staff))
     write(OUT / "realms" / "openbank-customers-realm.json",
           json.dumps(drop_mcp(render("customers-realm-template.json", values))))
     edge_policy_bundle()
