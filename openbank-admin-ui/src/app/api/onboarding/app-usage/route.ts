@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
                  uniqExactIf(install_id, name = 'SCREEN_VIEWED') AS installs,
                  if(countIf(name = 'SCREEN_LEFT') = 0, NULL,
                     quantileExactIf(0.5)(assumeNotNull(duration_ms), name = 'SCREEN_LEFT')) AS median_ms
-          FROM ${EVENTS} WHERE day ${range} AND screen != '' GROUP BY screen
+          FROM ${EVENTS} WHERE day ${range} AND screen != '' GROUP BY screen HAVING views > 0
         ) AS s
         LEFT JOIN (
           SELECT screen, count() AS sessions FROM (

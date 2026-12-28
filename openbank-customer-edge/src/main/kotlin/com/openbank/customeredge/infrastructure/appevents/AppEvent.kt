@@ -67,8 +67,8 @@ object AppEventParser {
     private val CONSENT_VERSION_PATTERN = Regex("^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$")
 
     /** A phone can be offline for days; anything older is a wrong clock or a replay. */
-    private val MAX_AGE: Duration = Duration.ofDays(7)
-    private val MAX_CLOCK_SKEW: Duration = Duration.ofMinutes(5)
+    private val MAX_AGE: Duration = Duration.parse("P7D")
+    private val MAX_CLOCK_SKEW: Duration = Duration.parse("PT5M")
     private val MAX_DURATION_MS = Duration.ofHours(1).toMillis()
 
     /** Null when the batch header is malformed. */
