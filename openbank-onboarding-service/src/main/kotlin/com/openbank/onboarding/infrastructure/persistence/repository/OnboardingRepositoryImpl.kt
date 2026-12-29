@@ -82,14 +82,17 @@ class OnboardingRepositoryImpl :
         Panache.withSession { find("partyId", partyId).firstResult() }.awaitSuspending()?.toDomain()
 
     override suspend fun listByStage(stage: FunnelStage, page: Int, size: Int): List<OnboardingRecord> =
-        Panache.withSession { find("funnelStage", stage.name).page(page, size).list() }
+        Panache.withSession {
+            find("funnelStage = ?1 order by createdAt desc, id desc", stage.name).page(page, size).list()
+        }
             .awaitSuspending().map { it.toDomain() }
 
     override suspend fun countByStage(stage: FunnelStage): Long =
         Panache.withSession { count("funnelStage", stage.name) }.awaitSuspending()
 
-    override suspend fun listAll(page: Int, size: Int): List<OnboardingRecord> =
-        Panache.withSession { findAll().page(page, size).list() }.awaitSuspending().map { it.toDomain() }
+    override suspend fun listAll(page: Int, size: Int): List<OnboardingRecord> = Panache.withSession {
+        find("order by createdAt desc, id desc").page(page, size).list()
+    }.awaitSuspending().map { it.toDomain() }
 
     override suspend fun countAll(): Long = Panache.withSession { count() }.awaitSuspending()
 

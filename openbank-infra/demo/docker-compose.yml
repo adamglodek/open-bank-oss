@@ -62,6 +62,7 @@ x-env: &env
   AUDIT_SERVICE_URL: http://audit-service.demo.svc:8113
   KYC_SERVICE_URL: http://kyc-service.demo.svc:8114
   OPENBANK_KYC_SERVICE_URL: http://kyc-service.demo.svc:8114
+  ONBOARDING_SERVICE_URL: http://onboarding-service.demo.svc:8130
   DOMESTIC_PAYMENT_SERVICE_URL: http://domestic-payment.demo.svc:8116
   AML_SERVICE_URL: http://aml-service.demo.svc:8117
   SANCTIONS_SERVICE_URL: http://sanctions-service.demo.svc:8123
@@ -433,7 +434,7 @@ services:
 
   onboarding-service:
     <<: *service
-    networks: {default: {aliases: [openbank-onboarding-service]}}
+    networks: {default: {aliases: [onboarding-service.demo.svc, openbank-onboarding-service]}}
     image: openbank-demo/onboarding-service:local
     build:
       context: ../../openbank-onboarding-service/build/quarkus-app
@@ -443,6 +444,8 @@ services:
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/openbank_onboarding
       QUARKUS_DATASOURCE_REACTIVE_URL: postgresql://postgres:5432/openbank_onboarding
       QUARKUS_CONFIG_LOCATIONS: /mnt/msg-config/override.properties
+      # Unfinished sign-ups are deleted this long after their last change (ISO 8601).
+      ONBOARDING_DRAFT_RETENTION: ${ONBOARDING_DRAFT_RETENTION:-P30D}
     volumes:
       - ./generated/tls:/mnt/demo-tls:ro
       - ./generated/msg-config/onboarding-service.properties:/mnt/msg-config/override.properties:ro

@@ -57,7 +57,8 @@ not in this service.
 - OPA sidecar (ADR-0034) enforces policy at the perimeter — deny-by-default.
 - Kafka consumer uses Strimzi mTLS KafkaUser credentials (ADR-0137 T2c); topics are consumed
   read-only from the perspective of this service.
-- No mutation endpoints on onboarding-service itself — it emits no outbox, no Kafka producers.
+- The only mutations are saving and erasing an unfinished sign-up (`/api/v1/onboarding/drafts/{draftId}`).
+  Policy allows them for customer-edge alone. The service emits no outbox and has no Kafka producers.
 
 ## 4. STRIDE
 
@@ -69,6 +70,8 @@ not in this service.
 | **R**epudiation | Operator denies viewing a flagged sanctions case | **OPEN — not mitigated.** This row previously claimed read access was audited via an `@Audited` annotation on the detail endpoint. That annotation had no interceptor, was applied nowhere, and has been removed (#4011); this service emits no audit event at all. The `AuditEvent` envelope (`actorId`, `resourceId`, `traceId`) exists and is what a fix would publish, explicitly, from the detail use case. Consistent with ADR-0176, which declines to claim GDPR Art. 5(2) coverage for operator reads until real wiring lands. |
 | **I**nfo disclosure | Funnel list exposes PII (names, emails) to VIEWER-only callers | List endpoint returns masked email/name; full PII only on detail with `ROLE_OPERATOR`; no PII in Prometheus metrics (ADR-0077 low-cardinality contract) |
 | **I**nfo disclosure | Existence oracle via 404 vs 403 on applicant detail | Returns 404 (not 403) for unknown `partyId` regardless of caller role — no existence oracle |
+| **T**ampering | Anonymous callers of customer-edge write invented unfinished sign-ups (`onboarding_drafts`), or text that disguises itself in the cockpit | Kept apart from customers and labelled as unfinished; length limits; control and text-direction characters refused; the console renders text only. The values are unverified and must never be used as evidence of identity. |
+| **I**nfo disclosure | Unfinished sign-ups hold a name and email before any contract exists | Read only by the staff roles of the records list; the draft id is never returned; erased on request and on registration; deleted after `openbank.onboarding.drafts.retention` (30 days) by an hourly job with a liveness gauge; never put in an event |
 | **I**nfo disclosure | Kafka event replay surfaces historic PII to compromised consumer | Strimzi ACLs restrict consumer group to `onboarding-consumer-group`; topic retention is bounded (GDPR); PARTY_ERASED events trigger projection erasure |
 | **D**oS | Mass concurrent funnel queries scan full projection table | Pagination enforced (max 100 per page); `stage` index on `onboarding_applicant_view`; Prometheus rate-limit alerts |
 | **E**oP | VIEWER-role caller escalates to read COMPLIANCE-gated paths (e.g. override audit log) | Separate role guards per endpoint; OPA enforce mode from day one (greenfield, no `@PermitAll` legacy) |

@@ -14,6 +14,25 @@ reads := {
 	"onboarding.business.cases.inspect",
 	"onboarding.business.case.inspect",
 	"onboarding.business.funnel.inspect",
+	"onboarding.drafts.inspect",
+}
+
+draft_writes := {"onboarding.draft.save", "onboarding.draft.close"}
+
+test_only_the_edge_may_write_drafts if {
+	every action in draft_writes {
+		edge := {"principal": {"service_account": true, "client_id": "openbank-edge", "type": "HUMAN", "id": "service-account-openbank-edge", "roles": ["ROLE_OPERATOR"]}, "action": action}
+		decision := rest.allow with input as edge
+		decision.allow
+		every principal in {
+			{"service_account": true, "client_id": "openbank-services", "type": "HUMAN", "id": "service-account-openbank-services", "roles": ["ROLE_API", "ROLE_OPERATOR"]},
+			{"service_account": false, "type": "HUMAN", "id": "staff", "roles": ["ROLE_OPERATOR", "ROLE_ADMIN"]},
+			{"service_account": false, "type": "HUMAN", "id": "customer", "roles": ["ROLE_CUSTOMER"]},
+			{"service_account": false, "type": "ANONYMOUS", "id": "anonymous", "roles": []},
+		} {
+			rest.allow == false with input as {"principal": principal, "action": action}
+		}
+	}
 }
 
 test_staff_roles_may_read_every_onboarding_view if {

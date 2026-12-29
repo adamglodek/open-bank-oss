@@ -110,9 +110,13 @@ def session(party_id, name, email):
 
 def onboard(name, run):
     email = f"{name.split()[0].lower()}-{run}@example.com"
-    body = {"partyType": "INDIVIDUAL", "legalName": name, "email": email}
+    draft_id = str(uuid.uuid4())
+    draft = {"step": "AGREEMENT", "noticeVersion": "journey", "legalName": name, "email": email}
+    expect(call("PUT", f"{EDGE}/onboarding/drafts/{draft_id}", draft), 204)
+    body = {"partyType": "INDIVIDUAL", "legalName": name, "email": email, "draftId": draft_id}
     party_id = expect(call("POST", f"{EDGE}/onboarding/start", body), 201)["partyId"]
     print(f"   {name} registered as customer {party_id}")
+    expect(call("PUT", f"{EDGE}/onboarding/drafts/{draft_id}", draft), 410)
     token = session(party_id, name, email)
     answers = {
         "purpose": ["EVERYDAY_BANKING"], "incomeSources": ["EMPLOYMENT"], "occupation": "EMPLOYED",
