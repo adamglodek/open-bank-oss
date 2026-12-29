@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import OnboardingPage from '@/app/onboarding/page'
 import { LanguageProvider } from '@/lib/i18n/LanguageContext'
+import { parseOnboardingDraftPage } from '@/lib/onboarding/drafts'
 
 vi.mock('next-auth/react', () => ({
   useSession: () => ({ data: { user: { roles: ['ROLE_OPERATOR'] } }, status: 'authenticated' }),
@@ -13,10 +14,16 @@ vi.mock('next-auth/react', () => ({
 
 const FUNNEL = { REGISTERED: 12, KYC_OPEN: 4, KYC_DOCUMENTS_REQUIRED: 2, KYC_UNDER_REVIEW: 1, SCA_PENDING: 3, ACTIVE: 40, BLOCKED: 1 }
 const RECORDS = { items: [], total: 0, page: 0, size: 20 }
+const DRAFTS = { items: [], total: 0, page: 0, size: 10 }
 const record = (partyId: string, legalName: string, funnelStage: string) => ({
   partyId, legalName, email: null, partyStatus: 'PENDING_KYC', kycCaseId: null, kycStatus: 'OPEN',
   scaEnrolled: false, deviceCount: 0, funnelStage, blockedReason: null,
   createdAt: '2026-09-09T10:00:00Z', updatedAt: '2026-09-09T10:01:00Z',
+})
+
+const draft = (fields: object) => ({
+  step: 'EMAIL', stepNumber: 3, stepCount: 5, legalName: null, email: null,
+  createdAt: '2026-09-09T10:00:00Z', updatedAt: '2026-09-09T10:01:00Z', ...fields,
 })
 
 function response(status: number, body: unknown) {
@@ -33,11 +40,16 @@ function renderPage() {
   return render(<LanguageProvider initialLanguage="en"><OnboardingPage /></LanguageProvider>)
 }
 
-function routedFetch(handlers: { funnel: () => Promise<Response>; records: () => Promise<Response> }) {
+function routedFetch(handlers: {
+  funnel: () => Promise<Response>
+  records: () => Promise<Response>
+  drafts?: () => Promise<Response>
+}) {
   return vi.fn((input: RequestInfo | URL) => {
     const url = String(input)
     if (url.includes('/onboarding/funnel')) return handlers.funnel()
     if (url.includes('/onboarding/records')) return handlers.records()
+    if (url.includes('/onboarding/drafts')) return handlers.drafts?.() ?? Promise.resolve(response(200, DRAFTS))
     throw new Error(`unexpected fetch: ${url}`)
   })
 }
@@ -142,6 +154,7 @@ describe('onboarding funnel loading (issue #8233)', () => {
       const url = String(input)
       if (url.includes('/onboarding/funnel')) return Promise.resolve(response(200, FUNNEL))
       if (url.includes('/onboarding/records')) return ++recordsCalls === 1 ? oldRequest.promise : activeRequest.promise
+      if (url.includes('/onboarding/drafts')) return Promise.resolve(response(200, DRAFTS))
       throw new Error(`unexpected fetch: ${url}`)
     }))
 
@@ -177,6 +190,9 @@ describe('onboarding funnel loading (issue #8233)', () => {
       records: () => Promise.resolve(response(unauthorized ? 401 : 200, unauthorized
         ? { error: 'unauthorized' }
         : { items: [current], total: 1, page: 0, size: 20 })),
+      drafts: () => Promise.resolve(response(unauthorized ? 401 : 200, unauthorized
+        ? { error: 'unauthorized' }
+        : { items: [draft({ legalName: 'Sensitive Applicant' })], total: 1, page: 0, size: 10 })),
     }))
 
     renderPage()
@@ -188,6 +204,49 @@ describe('onboarding funnel loading (issue #8233)', () => {
 
     await waitFor(() => expect(screen.queryByText('Sensitive Customer')).not.toBeInTheDocument())
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getAllByText(/session has expired|relace vypršela/)).toHaveLength(2)
+    expect(screen.queryByText('Sensitive Applicant')).not.toBeInTheDocument()
+    expect(screen.getAllByText(/session has expired|relace vypršela/)).toHaveLength(3)
+  })
+})
+
+describe('unfinished sign-ups', () => {
+  const show = (drafts: () => Promise<Response>) => vi.stubGlobal('fetch', routedFetch({
+    funnel: () => Promise.resolve(response(200, FUNNEL)),
+    records: () => Promise.resolve(response(200, RECORDS)),
+    drafts,
+  }))
+
+  it('shows the step number and the details entered so far, and follows Refresh', async () => {
+    let items = [draft({ step: 'IDENTITY', stepNumber: 2 })]
+    show(() => Promise.resolve(response(200, { items, total: 1, page: 0, size: 10 })))
+    renderPage()
+
+    const section = await screen.findByRole('region', { name: 'Unfinished sign-ups (1)' })
+    expect(within(section).getByText('Step 2 of 5: Name')).toBeVisible()
+    expect(within(section).getAllByText('Not entered yet')).toHaveLength(2)
+
+    items = [draft({ legalName: 'Jana Nováková' })]
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh onboarding' })).not.toBeDisabled())
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh onboarding' }))
+    expect(await within(section).findByText('Jana Nováková')).toBeVisible()
+    expect(within(section).getByText('Step 3 of 5: Email')).toBeVisible()
+  })
+
+  it('says so when there are none, and never claims none when the request failed', async () => {
+    show(() => Promise.resolve(response(200, DRAFTS)))
+    renderPage()
+    expect(await screen.findByText('No unfinished sign-ups.')).toBeVisible()
+    cleanup()
+
+    show(() => Promise.reject(new Error('network down')))
+    renderPage()
+    expect(await screen.findByText(/onboarding-service/i)).toBeVisible()
+    expect(screen.queryByText('No unfinished sign-ups.')).not.toBeInTheDocument()
+  })
+
+  it('refuses a malformed answer instead of showing part of it', () => {
+    expect(parseOnboardingDraftPage({ items: [draft({})], total: 1 })?.items).toHaveLength(1)
+    expect(parseOnboardingDraftPage({ items: [draft({ step: 'DONE' })], total: 1 })).toBeNull()
+    expect(parseOnboardingDraftPage({ items: [], total: -1 })).toBeNull()
   })
 })

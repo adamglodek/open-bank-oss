@@ -82,7 +82,9 @@ info:
   # 1.111.0 -> 1.112.0: additive: Sign in with Apple, POST /apple/nonce, /apple/session, /apple/link,
   # and optional linkTicket on /onboarding/start.
   # 1.112.0 -> 1.113.0: additive: POST /app/events.
-  version: 1.113.0
+  # 1.113.0 -> 1.114.0: additive: PUT and DELETE /onboarding/drafts/{draftId}, and optional draftId
+  # on /onboarding/start.
+  version: 1.114.0
   description: >-
     Customer-facing edge proxy (ADR-0065). Single internet-facing entry point for the
     retail customer app. Validates JWTs from the openbank-customers Keycloak realm,
@@ -5592,6 +5594,54 @@ paths:
         '413':
           description: Request body too large
 
+  /onboarding/drafts/{draftId}:
+    parameters:
+      - name: draftId
+        in: path
+        required: true
+        description: >-
+          A random UUID made by the app when the person accepts the notice. Never reuse the
+          sessionId of /onboarding/events or the installId of /app/events: those events are anonymous.
+        schema: { type: string, format: uuid }
+    put:
+      tags: [Onboarding]
+      summary: Save an unfinished sign-up, so that bank staff can see it
+      description: >-
+        Unauthenticated. Replaces the whole draft, so send every detail entered so far. Call it only
+        after the person was shown the notice. Nothing stored is ever returned to the caller. The
+        draft is deleted 30 days after its last change (a server setting).
+      operationId: saveOnboardingDraft
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OnboardingDraftRequest'
+      responses:
+        '204':
+          description: Saved
+        '400':
+          description: Malformed draftId, unknown step, missing noticeVersion, or a value that is too long or has control characters
+        '410':
+          description: The draft was deleted or the person has registered. Nothing was stored.
+        '413':
+          description: Request body too large
+        '502':
+          description: Not stored. Carry on and save again at the next step.
+    delete:
+      tags: [Onboarding]
+      summary: Delete an unfinished sign-up. Safe to repeat.
+      operationId: deleteOnboardingDraft
+      security: []
+      responses:
+        '204':
+          description: Deleted, or there was nothing to delete
+        '400':
+          description: Malformed draftId
+        '502':
+          description: Not deleted. Try again.
+
   /onboarding/start:
     post:
       tags: [Onboarding]
@@ -8058,6 +8108,19 @@ components:
           schema: {$ref: '#/components/schemas/PensionContract'}
 
   schemas:
+    OnboardingDraftRequest:
+      type: object
+      required: [step, noticeVersion]
+      properties:
+        step:
+          type: string
+          description: The screen the person is on.
+          enum: [WELCOME, IDENTITY, EMAIL, AGREEMENT]
+        noticeVersion:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,32}$'
+        legalName: { type: [string, 'null'], maxLength: 200 }
+        email: { type: [string, 'null'], maxLength: 254 }
     McpSpendingMandateRequest:
       type: object
       required: [currency, payeePolicy]
@@ -10321,6 +10384,10 @@ components:
             The link_ticket from /apple/session. If the same Apple ID registered before but never
             completed /apple/link, that customer is returned with a fresh enrollmentTicket. The other
             fields are then ignored.
+        draftId:
+          type: [string, 'null']
+          format: uuid
+          description: The id used with /onboarding/drafts. That draft is deleted once the customer exists.
 
     EngagementSurfaceResponse:
       type: object

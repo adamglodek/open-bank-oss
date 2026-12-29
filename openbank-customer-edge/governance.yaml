@@ -26,6 +26,9 @@ lineage:
     - serviceName: party-service
       relationType: api
       description: onboarding (Vert.x WebClient via openbank.edge.party-service-url)
+    - serviceName: onboarding-service
+      relationType: api
+      description: unfinished sign-ups (UpstreamClient via openbank.edge.onboarding-service-url)
     - serviceName: account-service
       relationType: api
       description: proxy (Vert.x WebClient via openbank.edge.account-service-url)

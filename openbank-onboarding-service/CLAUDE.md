@@ -12,6 +12,9 @@ this service to display where each applicant is in the funnel (`funnel_stage`).
 Key concepts:
 - One `onboarding_records` row per party. Created on `PARTY_CREATED`; updated on KYC/SCA events.
 - `funnel_stage` drives the admin-UI board column (PENDING_KYC, KYC_IN_PROGRESS, PENDING_SCA, …).
+- `onboarding_drafts` holds sign-ups that have no party yet, written by customer-edge for the app.
+  Closing one erases its details but keeps the id until the retention time ends, so a late save
+  cannot bring it back. Never put its data in an event: the analytics store keeps those for years.
 - No four-eyes gate lives in this service: the override control is in the owning service
   (ADR-0068 §5) and is only observed here.
 
@@ -24,6 +27,7 @@ Rollback notes for applied migrations are kept here, not in the SQL file.
 |---------|------|---------|---------|
 | V1 | `V1__create_onboarding_records.sql` | `onboarding_records` table + indexes | `DROP INDEX idx_onboarding_updated_at; DROP INDEX idx_onboarding_funnel_stage; DROP TABLE onboarding_records;` |
 | V2 | `V2__onboarding_records_seq.sql` | `onboarding_records_seq` sequence (Hibernate ORM 6 pooled allocationSize=50) | `DROP SEQUENCE IF EXISTS onboarding_records_seq;` |
+| V5 | `V5__create_onboarding_drafts.sql` | `onboarding_drafts`: unfinished sign-ups, no party yet | `DROP TABLE onboarding_drafts;` |
 
 V2 existed because V1 used `BIGSERIAL` (implicit sequence `onboarding_records_id_seq`) but
 Hibernate ORM 6 / Panache looks for `onboarding_records_seq` by naming convention — inserts

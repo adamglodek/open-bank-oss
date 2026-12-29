@@ -12,6 +12,7 @@ import { DataUnavailable, type UnavailableKind } from '@/components/feedback/Dat
 import { ClipboardList, RefreshCw, ChevronRight, X, Smartphone, TrendingUp } from 'lucide-react'
 import Link from 'next/link'
 import { Drawer, PageHeader, ShortId } from '@/components/ui'
+import { UnfinishedSignUps } from '@/components/onboarding/UnfinishedSignUps'
 import { Can } from '@/components/auth/AuthGuard'
 import {
   ONBOARDING_STAGES as STAGES,
@@ -70,6 +71,8 @@ export default function OnboardingPage() {
   const [listUnavail, setListUnavail] = useState<{ kind: UnavailableKind } | null>(null)
   const countsRequest = useRef(0)
   const recordsRequest = useRef(0)
+
+  const [draftsRefresh, setDraftsRefresh] = useState(0)
 
   // drawer
   const [selected, setSelected] = useState<OnboardingRecord | null>(null)
@@ -149,6 +152,7 @@ export default function OnboardingPage() {
   const refresh = useCallback(() => {
     loadCounts()
     loadRecords(page, stage)
+    setDraftsRefresh(n => n + 1)
   }, [loadCounts, loadRecords, page, stage])
 
   useEffect(() => { void Promise.resolve().then(loadCounts) }, [loadCounts])
@@ -184,6 +188,8 @@ export default function OnboardingPage() {
           </button>
         </div>}
       />
+
+      <UnfinishedSignUps refreshKey={draftsRefresh} />
 
       {/* KPI funnel tiles — never render a fabricated 0 while the count is unknown (#8233) */}
       {countsLoading ? (

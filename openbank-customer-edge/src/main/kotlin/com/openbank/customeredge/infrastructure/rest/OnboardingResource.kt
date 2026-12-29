@@ -7,6 +7,7 @@ package com.openbank.customeredge.infrastructure.rest
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
 import com.openbank.customeredge.infrastructure.apple.AppleSignInStore
+import com.openbank.customeredge.infrastructure.onboarding.OnboardingDrafts
 import com.openbank.customeredge.infrastructure.onboarding.OnboardingFunnelPublisher
 import com.openbank.customeredge.infrastructure.webauthn.EnrollmentTicketService
 import io.smallrye.common.annotation.Blocking
@@ -71,6 +72,7 @@ class OnboardingResource(
         private const val ONBOARDING_PARTY_PLACEHOLDER = "onboarding-anonymous"
 
         private const val STATUS_CREATED = 201
+        private const val STATUS_BAD_REQUEST = 400
         private const val STATUS_NOT_FOUND = 404
         private const val STATUS_UNAUTHORIZED = 401
         private const val STATUS_CONFLICT = 409
@@ -108,6 +110,9 @@ class OnboardingResource(
 
     @Inject
     lateinit var appleSignIn: AppleSignInStore
+
+    @Inject
+    lateinit var drafts: OnboardingDrafts
 
     @ConfigProperty(name = "openbank.edge.party-service-url")
     lateinit var partyServiceUrl: String
@@ -147,9 +152,24 @@ class OnboardingResource(
                 .entity("""{"error":"legalName must not exceed 500 characters"}""")
                 .type(MediaType.APPLICATION_JSON).build()
         }
-        val linkTicket = node.get("linkTicket") ?: return createParty(body)
-        val partyBody = (node as ObjectNode).also { it.remove("linkTicket") }.toString()
-        return if (linkTicket.isNull) createParty(partyBody) else startWithApple(linkTicket.asText(), partyBody)
+        val draftNode = node.get("draftId")?.takeUnless { it.isNull }
+        val draftId = OnboardingDraftResource.draftIdOrNull(draftNode?.asText())
+        if (draftNode != null && draftId == null) return jsonError(STATUS_BAD_REQUEST, "draftId must be a UUID")
+        val response = register(node as ObjectNode, body)
+        if (draftId != null && response.status == STATUS_CREATED) drafts.registered(draftId)
+        return response
+    }
+
+    private fun register(node: ObjectNode, body: String): Response {
+        val linkTicket = node.get("linkTicket")
+        if (linkTicket == null && !node.has("draftId")) return createParty(body)
+        node.remove(listOf("linkTicket", "draftId"))
+        val partyBody = node.toString()
+        return if (linkTicket == null || linkTicket.isNull) {
+            createParty(partyBody)
+        } else {
+            startWithApple(linkTicket.asText(), partyBody)
+        }
     }
 
     /**

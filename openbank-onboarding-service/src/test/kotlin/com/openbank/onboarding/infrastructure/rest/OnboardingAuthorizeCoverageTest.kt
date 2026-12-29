@@ -25,7 +25,11 @@ import java.lang.reflect.Method
  */
 class OnboardingAuthorizeCoverageTest {
 
-    private val resources = listOf(OnboardingResource::class.java, BusinessOnboardingResource::class.java)
+    private val resources = listOf(
+        OnboardingResource::class.java,
+        BusinessOnboardingResource::class.java,
+        OnboardingDraftResource::class.java,
+    )
 
     private fun Method.isEndpoint() = listOf(GET::class, POST::class, PUT::class, DELETE::class, PATCH::class)
         .any { getAnnotation(it.java) != null }
@@ -39,7 +43,7 @@ class OnboardingAuthorizeCoverageTest {
 
     @Test
     fun `every onboarding endpoint carries @Authorize`() {
-        assertThat(endpoints).hasSize(6)
+        assertThat(endpoints).hasSize(9)
         endpoints.forEach { m ->
             assertThat(m.getAnnotation(Authorize::class.java))
                 .describedAs("${m.declaringClass.simpleName}.${m.name} must carry @Authorize")
@@ -59,6 +63,9 @@ class OnboardingAuthorizeCoverageTest {
             "onboarding.business.cases.inspect",
             "onboarding.business.case.inspect",
             "onboarding.business.funnel.inspect",
+            "onboarding.drafts.inspect",
+            "onboarding.draft.save",
+            "onboarding.draft.close",
         )
         actions.forEach { action ->
             assertThat(rego).describedAs("rego must grant $action").contains("\"$action\"")

@@ -3,13 +3,18 @@
 # Extends openbank.rest with the onboarding cockpit's read reasons.
 # Mounted alongside rest.rego in the same OPA bundle — OPA merges same-package rules.
 #
-# Actions gated (OnboardingResource, BusinessOnboardingResource) — every one a READ:
+# Actions gated (OnboardingResource, BusinessOnboardingResource, OnboardingDraftResource) — READS:
 #   onboarding.records.inspect       — GET /api/v1/onboarding/records (PII: legalName, email)
 #   onboarding.record.inspect        — GET /api/v1/onboarding/records/{partyId}
 #   onboarding.funnel.inspect        — GET /api/v1/onboarding/funnel (aggregate counts)
 #   onboarding.business.cases.inspect — GET /api/v1/onboarding/business/cases
 #   onboarding.business.case.inspect — GET /api/v1/onboarding/business/cases/{caseId}
 #   onboarding.business.funnel.inspect — GET /api/v1/onboarding/business/funnel
+#   onboarding.drafts.inspect        — GET /api/v1/onboarding/drafts (PII: legalName, email)
+#
+# WRITES, only for customer-edge, which passes on what the anonymous app sends:
+#   onboarding.draft.save            — PUT /api/v1/onboarding/drafts/{draftId}
+#   onboarding.draft.close           — DELETE /api/v1/onboarding/drafts/{draftId}
 #
 # The admin-UI BFF relays a staff user's token. The roles match the current JWT gate,
 # with a verified human principal required for the advisory allow.
@@ -37,5 +42,11 @@ allowed_reasons contains "staff-onboarding-read" if {
 		"onboarding.business.cases.inspect",
 		"onboarding.business.case.inspect",
 		"onboarding.business.funnel.inspect",
+		"onboarding.drafts.inspect",
 	}
+}
+
+allowed_reasons contains "edge-onboarding-draft-write" if {
+	machine_named("service-account-openbank-edge")
+	input.action in {"onboarding.draft.save", "onboarding.draft.close"}
 }

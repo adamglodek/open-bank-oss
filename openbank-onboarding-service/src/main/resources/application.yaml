@@ -204,6 +204,12 @@ openbank:
     # never asked, and the advisory log can never show a would-DENY.
     opa-pdp-producer:
       enabled: true
+  onboarding:
+    drafts:
+      # Unfinished sign-ups are deleted this long after their last change. The app's notice states
+      # the same time, so change both together.
+      retention: ${ONBOARDING_DRAFT_RETENTION:P30D}
+      cleanup-cron: "0 7 * * * ?"
   rate-limit:
     enabled: true
     max-concurrent-requests: 100
