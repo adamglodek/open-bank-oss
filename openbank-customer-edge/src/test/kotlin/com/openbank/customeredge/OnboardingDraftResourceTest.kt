@@ -17,6 +17,7 @@ import jakarta.ws.rs.core.Response
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.util.Optional
 
 class OnboardingDraftResourceTest {
 
@@ -25,7 +26,9 @@ class OnboardingDraftResourceTest {
     private val mapper = ObjectMapper()
     private val upstream = mockk<UpstreamClient>()
     private val tickets = mockk<EnrollmentTicketService>()
-    private val drafts = OnboardingDrafts(upstream, mapper).apply { onboardingServiceUrl = "http://onboarding" }
+    private val drafts = OnboardingDrafts(upstream, mapper).apply {
+        onboardingServiceUrl = Optional.of("http://onboarding")
+    }
     private val resource = OnboardingDraftResource(drafts, mapper)
     private val onboarding = OnboardingResource(upstream, tickets, mockk(relaxed = true)).apply {
         jsonMapper = mapper
@@ -101,6 +104,18 @@ class OnboardingDraftResourceTest {
         assertThat(start("null").status).isEqualTo(201)
         assertThat(start("\"nope\"").status).isEqualTo(400)
         verify(exactly = 1) { upstream.postAnonymous(any(), any()) }
+        verify(exactly = 0) { upstream.delete(any(), any()) }
+    }
+
+    @Test
+    fun `without an address nothing is sent, the app gets 503 and registering still works`() {
+        listOf(Optional.empty(), Optional.of("")).forEach { address ->
+            drafts.onboardingServiceUrl = address
+            assertThat(resource.saveDraft(id, """{"step":"EMAIL","noticeVersion":"v1"}""").status).isEqualTo(503)
+            assertThat(resource.deleteDraft(id).status).isEqualTo(503)
+            assertThat(start("\"$id\"").status).isEqualTo(201)
+        }
+        verify(exactly = 0) { upstream.put(any(), any(), any()) }
         verify(exactly = 0) { upstream.delete(any(), any()) }
     }
 

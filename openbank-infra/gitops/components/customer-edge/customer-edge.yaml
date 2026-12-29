@@ -349,10 +349,6 @@ spec:
             # can reach /q/health/* — default 127.0.0.1 binding blocks external probes.
             - name: PARTY_SERVICE_URL
               value: http://party-service.party.svc:8111
-            # Unfinished sign-ups. Declared here so gen-network-policies.py opens the edge->onboarding
-            # ingress allow.
-            - name: ONBOARDING_SERVICE_URL
-              value: http://onboarding-service.onboarding.svc:8130
             # ADR-0072/0094 identity unification. The edge resolves applicants against the pid
             # golden record before party creation; tier-1 RČ dedup is live (pepper seeded, pid
             # populated by register-at-onboarding dual-write, #1294/#1295/#1296). Flag ON enables

@@ -204,7 +204,9 @@ openbank:
     bank-bic: ${OPENBANK_BANK_BIC:OPENCZPPXXX}
     sca-service-url:     ${SCA_SERVICE_URL:http://sca-service.sca.svc:8110}
     party-service-url:   ${PARTY_SERVICE_URL:http://party-service.party.svc:8111}
-    onboarding-service-url: ${ONBOARDING_SERVICE_URL:http://onboarding-service.onboarding.svc:8130}
+    # Unfinished sign-ups. Deliberately NO in-cluster default: onboarding-service has no TLS listener,
+    # and the call carries names and emails. Blank = switched off, and the routes answer 503.
+    onboarding-service-url: ${ONBOARDING_SERVICE_URL:}
     pid-service-url:     ${PID_SERVICE_URL:http://pid-service.pid.svc:8105}
     # Identity-resolution dedup gate (ADR-0072 §6 / ADR-0094). Off until the id==sub re-linking
     # decision is settled; flip via IDENTITY_RESOLUTION_ENABLED once pid is the dedup authority.

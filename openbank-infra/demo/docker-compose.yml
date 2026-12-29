@@ -444,6 +444,8 @@ services:
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/openbank_onboarding
       QUARKUS_DATASOURCE_REACTIVE_URL: postgresql://postgres:5432/openbank_onboarding
       QUARKUS_CONFIG_LOCATIONS: /mnt/msg-config/override.properties
+      # Unfinished sign-ups are deleted this long after their last change (ISO 8601).
+      ONBOARDING_DRAFT_RETENTION: ${ONBOARDING_DRAFT_RETENTION:-P30D}
     volumes:
       - ./generated/tls:/mnt/demo-tls:ro
       - ./generated/msg-config/onboarding-service.properties:/mnt/msg-config/override.properties:ro

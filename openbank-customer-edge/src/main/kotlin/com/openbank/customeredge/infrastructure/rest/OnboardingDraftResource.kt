@@ -64,6 +64,7 @@ class OnboardingDraftResource(private val drafts: OnboardingDrafts, private val 
             BAD_REQUEST to "Invalid draft",
             PAYLOAD_TOO_LARGE to "Request body too large",
             Response.Status.GONE.statusCode to "This draft was deleted or already registered",
+            Response.Status.SERVICE_UNAVAILABLE.statusCode to "Saving unfinished sign-ups is switched off",
             Response.Status.BAD_GATEWAY.statusCode to "The draft could not be stored or deleted",
         )
 

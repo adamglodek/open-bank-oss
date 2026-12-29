@@ -5629,6 +5629,8 @@ paths:
           description: Request body too large
         '502':
           description: Not stored. Carry on and save again at the next step.
+        '503':
+          description: Switched off in this environment. Not stored.
     delete:
       tags: [Onboarding]
       summary: Delete an unfinished sign-up. Safe to repeat.
@@ -5641,6 +5643,8 @@ paths:
           description: Malformed draftId
         '502':
           description: Not deleted. Try again.
+        '503':
+          description: Switched off in this environment. Nothing was ever stored.
 
   /onboarding/start:
     post:
